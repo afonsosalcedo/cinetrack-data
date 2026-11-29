@@ -2,6 +2,7 @@ const express = require('express');
 const fs = require('fs');
 const path = require('path');
 const { validateFilms, validateManifest, YEAR_PATTERN } = require('./validate');
+const { publishStatus, publish } = require('./publish');
 
 const app = express();
 // Both can be overridden to rehearse against a copy of the data:
@@ -202,6 +203,27 @@ app.put('/api/seasons/:year', (req, res) => {
     res.json({ success: true, manifest });
   } catch (error) {
     res.status(500).json({ error: error.message });
+  }
+});
+
+// ---- Publishing ----
+// Saving only writes to this Mac. Publishing commits the data files and pushes
+// them to GitHub, where the app reads them.
+
+app.get('/api/publish', (req, res) => {
+  try {
+    res.json(publishStatus(DATA_DIR));
+  } catch (error) {
+    res.status(500).json({ canPublish: false, reason: error.message });
+  }
+});
+
+app.post('/api/publish', (req, res) => {
+  try {
+    const result = publish(DATA_DIR, req.body && req.body.note, writeJsonAtomic);
+    res.status(result.success ? 200 : 400).json(result);
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
   }
 });
 

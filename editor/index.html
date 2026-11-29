@@ -489,6 +489,8 @@
     dialog h3 { color: #e94560; margin-bottom: 0.25rem; }
     .season-row { display: grid; grid-template-columns: 1fr auto auto; gap: 0.5rem; align-items: center; margin-top: 0.75rem; }
     .season-row input { background: #1a1a2e; color-scheme: dark; }
+    .publish-list { list-style: none; margin-top: 0.75rem; line-height: 1.6; }
+    .publish-note { width: 100%; margin-top: 0.75rem; background: #1a1a2e; }
     .season-errors { list-style: none; color: #ff8a8a; font-size: 0.9rem; margin-top: 0.75rem; }
 
     /* What the TMDB ID points to, in Film Mode */
@@ -673,11 +675,13 @@
       <button id="tmdbModeBtn" onclick="setMode('tmdb')">TMDB Check</button>
       <button id="ceremonyModeBtn" onclick="setMode('ceremony')">Ceremony</button>
     </div>
+    <button onclick="openPublishDialog()" title="Send the saved data to GitHub, where the app reads it">Publish</button>
     <span id="statusMsg" class="status" style="display: none;"></span>
   </header>
 
   <div class="issues" id="issues" style="display: none;"></div>
   <dialog id="seasonDialog"></dialog>
+  <dialog id="publishDialog"></dialog>
 
   <div class="container" id="mainContainer">
     <aside class="sidebar" id="sidebar">
@@ -1449,6 +1453,7 @@
   </script>
   <script src="category-entry.js"></script>
   <script src="seasons.js"></script>
+  <script src="publish-dialog.js"></script>
   <script src="ceremony.js"></script>
   <script>init();</script>
 </body>
