@@ -32,7 +32,8 @@ const ceremony = {
   chosen: null,        // index of the nominee picked but not yet announced
   busy: false,
   timer: null,
-  testFilms: null      // the films the app shows in its test season
+  testFilms: null,     // the films the app shows in its test season
+  lastPush: null       // { year, liveActivity } from the last winner sent or resend
 };
 
 // Rehearsal always uses the test season's own films, whatever season is
@@ -199,6 +200,7 @@ function renderCeremonyMode() {
         </div>
         ${notice}
         ${locked ? '' : renderCeremonyStart()}
+        ${locked ? '' : renderLiveActivity()}
         <div class="nomination-header">
           <h2>${esc(categories[key].label)}</h2>
           <span class="nom-count">sent as "${esc(appName)}"</span>
@@ -306,6 +308,113 @@ async function ceremonyPut(pathSuffix, body) {
   });
   const data = await response.json();
   if (!data.success) throw new Error(data.error || 'Not sent');
+  if (data.liveActivity) ceremony.lastPush = { year: ceremonyTargetYear(), liveActivity: data.liveActivity };
+  return data;
+}
+
+// ---- Live Activity ----
+// Each winner sent here is also pushed to the season's Live Activity channels,
+// so Lock Screens update even when the app is closed.
+
+const PUSH_ENVIRONMENTS = { development: 'Development', production: 'Production' };
+
+function describePush(liveActivity) {
+  if (liveActivity.skipped) return { bad: false, text: `Live Activity: not sent. ${liveActivity.skipped}.` };
+  if (liveActivity.error) return { bad: true, text: `Live Activity: not sent. ${liveActivity.error}` };
+  const parts = Object.entries(liveActivity.results || {}).map(([environment, result]) => result.ok
+    ? `${PUSH_ENVIRONMENTS[environment]} sent`
+    : `${PUSH_ENVIRONMENTS[environment]} failed: ${result.status ? `${result.status} ` : ''}${result.reason || 'no reason given'}${result.host ? ` (${result.host})` : ''}`);
+  const ended = liveActivity.event === 'end' ? ' The activity was ended: Best Picture is in.' : '';
+  return { bad: !liveActivity.sent, text: `Live Activity: ${parts.join('; ')}.${liveActivity.sent ? ended : ''}` };
+}
+
+function renderLiveActivity() {
+  const status = ceremony.data.liveActivity;
+  if (!status) return '';
+  const year = ceremonyTargetYear();
+  const channels = status.channels || {};
+  const hasChannels = Object.keys(channels).length > 0;
+  const complete = Object.keys(PUSH_ENVIRONMENTS).every(environment => channels[environment]);
+  const can = status.configured ? '' : 'disabled title="APNs is not set up"';
+
+  let problem = '';
+  if (status.keyError) problem = `The APNs key could not be used: ${esc(status.keyError)}`;
+  else if (!status.configured) problem = `Lock Screen pushes are off. Missing: ${status.missing.map(esc).join('; ')}. Then restart the editor.`;
+
+  const where = status.storedIn === 'manifest'
+    ? `Saved in manifest.json. The app gets them once the data is published.`
+    : `Saved in editor/local-channels.json, because ${esc(year)} is not in the manifest. Copy them into a rehearsal manifest as <code>liveActivityChannels</code>.`;
+
+  const push = ceremony.lastPush && ceremony.lastPush.year === year ? describePush(ceremony.lastPush.liveActivity) : null;
+
+  return `
+    <div class="ceremony-live-activity">
+      ${problem ? `<div class="ceremony-notice ${status.keyError ? 'bad' : ''}">${problem}</div>` : ''}
+      <div class="ceremony-start">
+        <span>Live Activity channel: <strong>${complete ? 'set up' : hasChannels ? 'partly set up' : 'none'}</strong></span>
+        ${complete ? '' : `<button class="secondary" onclick="setUpLiveActivityChannels()" ${can}>Set up Live Activity channel</button>`}
+        ${hasChannels ? `<button class="secondary" onclick="checkLiveActivityChannels()" ${can}>Check with Apple</button>` : ''}
+        ${hasChannels ? `<button class="secondary" onclick="resendLiveActivity()" ${status.configured && !ceremony.busy ? '' : 'disabled'}>Resend Live Activity update</button>` : ''}
+      </div>
+      ${hasChannels ? `
+        ${Object.entries(PUSH_ENVIRONMENTS).filter(([environment]) => channels[environment]).map(([environment, label]) => `
+          <div class="copy-row"><span class="entry-secondary">${label}</span><code>${esc(channels[environment])}</code>
+            <button class="secondary" onclick="copyText(this, '${esc(channels[environment])}')">Copy</button></div>`).join('')}
+        <p class="entry-secondary">${where}</p>` : ''}
+      ${push ? `<div class="${push.bad ? 'ceremony-notice bad' : 'entry-secondary'}">${esc(push.text)}</div>` : ''}
+    </div>`;
+}
+
+async function setUpLiveActivityChannels() {
+  const year = ceremonyTargetYear();
+  if (!confirm(`Create Live Activity channels for ${year} with Apple, one for development and one for production?`)) return;
+  try {
+    const response = await fetch(`/api/ceremony/${year}/live-activity/channels`, { method: 'POST' });
+    const data = await response.json();
+    if (data.manifest) manifest = data.manifest;
+    const errors = Object.entries(data.errors || {}).map(([environment, message]) => `${PUSH_ENVIRONMENTS[environment]}: ${message}`);
+    if (data.error) showStatus('Not set up: ' + data.error, 'error');
+    else if (errors.length) showStatus('Not fully set up. ' + errors.join(' '), 'error');
+    else showStatus(data.created.length ? `Live Activity channel set up for ${year}` : 'The channels were already set up', 'success');
+    await refreshCeremony();
+  } catch (e) {
+    showStatus('Not set up: ' + e.message, 'error');
+  }
+  renderCeremonyMode();
+}
+
+async function checkLiveActivityChannels() {
+  try {
+    const data = await fetch(`/api/ceremony/${ceremonyTargetYear()}/live-activity/check`).then(r => r.json());
+    if (data.error) throw new Error(data.error);
+    const parts = Object.entries(data.results || {}).map(([environment, result]) =>
+      `${PUSH_ENVIRONMENTS[environment]}: ${result.ok ? 'found' : result.reason}`);
+    const fine = Object.values(data.results || {}).every(result => result.ok);
+    showStatus(parts.join('. '), fine ? 'success' : 'error');
+  } catch (e) {
+    showStatus('Could not check: ' + e.message, 'error');
+  }
+}
+
+async function resendLiveActivity() {
+  if (ceremony.busy) return;
+  ceremony.busy = true;
+  const year = ceremonyTargetYear();
+  try {
+    const response = await fetch(`/api/ceremony/${year}/live-activity/resend`, { method: 'POST' });
+    const data = await response.json();
+    if (data.liveActivity) {
+      ceremony.lastPush = { year, liveActivity: data.liveActivity };
+      const push = describePush(data.liveActivity);
+      showStatus(push.text, push.bad || !data.success ? 'error' : 'success');
+    } else {
+      showStatus('Not sent: ' + (data.error || 'no answer'), 'error');
+    }
+  } catch (e) {
+    showStatus('Not sent: ' + e.message, 'error');
+  }
+  ceremony.busy = false;
+  renderCeremonyMode();
 }
 
 async function sendWinner(value) {
@@ -314,8 +423,11 @@ async function sendWinner(value) {
   if (value === null && !confirm(`Clear the winner of ${categories[ceremony.category].label}?`)) return;
   ceremony.busy = true;
   try {
-    await ceremonyPut('winner', { category: appName, winner: value });
-    showStatus(value === null ? 'Winner cleared' : `Sent: ${value}`, 'success');
+    const result = await ceremonyPut('winner', { category: appName, winner: value });
+    const sent = value === null ? 'Winner cleared' : `Sent: ${value}`;
+    const push = result.liveActivity ? describePush(result.liveActivity) : null;
+    if (push && push.bad) showStatus(`${sent}. ${push.text}`, 'error');
+    else showStatus(sent, 'success');
     ceremony.chosen = null;
     // Move on to the next category that has no winner yet.
     await refreshCeremony();

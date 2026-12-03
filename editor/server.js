@@ -309,6 +309,9 @@ async function databaseRequest(method, dbPath, body) {
 // A finished season's winners are history. Refuse to change them from here,
 // so a slip on the season menu cannot rewrite last year's results.
 const ARCHIVE_AFTER_DAYS = 30;
+function isArchived(season) {
+  return Date.now() - Date.parse(season.ceremonyDate) > ARCHIVE_AFTER_DAYS * 24 * 60 * 60 * 1000;
+}
 function refuseIfArchived(year, res) {
   if (year === TEST_YEAR) return false;
   const season = readManifest().years.find(y => y.id === year);
@@ -316,8 +319,7 @@ function refuseIfArchived(year, res) {
     res.status(404).json({ error: `Season ${year} is not in the manifest` });
     return true;
   }
-  const ceremony = Date.parse(season.ceremonyDate);
-  if (Date.now() - ceremony > ARCHIVE_AFTER_DAYS * 24 * 60 * 60 * 1000) {
+  if (isArchived(season)) {
     res.status(403).json({ error: `Season ${year} ended more than ${ARCHIVE_AFTER_DAYS} days ago, so its results are locked` });
     return true;
   }
@@ -339,7 +341,7 @@ app.get('/api/ceremony/:year', async (req, res) => {
   if (!year) return;
   let canWrite = false, keyError = null;
   try { canWrite = Boolean(loadServiceAccount()); } catch (e) { keyError = e.message; }
-  const status = { hasDatabaseUrl: Boolean(FIREBASE_DATABASE_URL), canWrite, keyError };
+  const status = { hasDatabaseUrl: Boolean(FIREBASE_DATABASE_URL), canWrite, keyError, liveActivity: liveActivityStatus(year) };
   if (!FIREBASE_DATABASE_URL) return res.json({ ...status, winners: {}, ceremonyStart: null });
   try {
     const winners = (await databaseRequest('GET', `years/${year}/winners`)) || {};
@@ -367,10 +369,13 @@ app.put('/api/ceremony/:year/winner', async (req, res) => {
   if (refuseIfArchived(year, res)) return;
   try {
     await databaseRequest('PUT', `years/${year}/winners/${encodeURIComponent(category)}`, winner === null ? null : winner.trim());
-    res.json({ success: true });
   } catch (e) {
-    res.status(502).json({ error: e.message });
+    return res.status(502).json({ error: e.message });
   }
+  // The database is the source of truth: the winner is in, whatever happens
+  // to the push. Its outcome is reported alongside.
+  const liveActivity = await pushLiveActivity(year, winner === null ? null : category);
+  res.json({ success: true, liveActivity });
 });
 
 // Set or clear the ceremony start. For a real season this is a time in
@@ -387,10 +392,172 @@ app.put('/api/ceremony/:year/start', async (req, res) => {
   try {
     if (year === TEST_YEAR) await databaseRequest('PUT', `years/${year}/ceremonyStarted`, timestamp !== null);
     else await databaseRequest('PUT', `years/${year}/ceremonyStart`, timestamp);
-    res.json({ success: true });
   } catch (e) {
-    res.status(502).json({ error: e.message });
+    return res.status(502).json({ error: e.message });
   }
+  // A start that is now (not one set ahead of time) moves the Live Activity
+  // from its countdown to the live board, before the first winner.
+  const startsNow = timestamp !== null && timestamp <= Date.now() + 60 * 1000;
+  const liveActivity = startsNow ? await pushLiveActivity(year, null) : null;
+  res.json({ success: true, liveActivity });
+});
+
+// ---- Live Activity pushes ----
+// After each winner is written, one broadcast push carries the season's full
+// set of winners to every phone showing the Live Activity, so the Lock Screen
+// updates even when the app is not running. Each season has a channel in each
+// APNs environment. A season in the manifest keeps its channel ids there,
+// where the app reads them; the test year and other years that are not in the
+// manifest (like the app's rehearsal season, 2099) keep them in
+// editor/local-channels.json (gitignored), to be copied into a rehearsal
+// manifest by hand.
+
+const apns = require('./apns');
+const LOCAL_CHANNELS_PATH = path.join(__dirname, 'local-channels.json');
+
+function readLocalChannels() {
+  if (!fs.existsSync(LOCAL_CHANNELS_PATH)) return {};
+  return JSON.parse(fs.readFileSync(LOCAL_CHANNELS_PATH, 'utf8'));
+}
+
+function seasonChannels(year) {
+  const entry = readManifest().years.find(y => y.id === year);
+  if (entry) return { channels: { ...(entry.liveActivityChannels || {}) }, storedIn: 'manifest' };
+  return { channels: { ...(readLocalChannels()[year] || {}) }, storedIn: 'local' };
+}
+
+// Saves a season's channel ids. In the manifest this is a change to the
+// season like any other, so the version goes up, as it does when its dates
+// change; the app sees the ids once the manifest is published.
+function saveChannels(year, channels) {
+  const manifest = readManifest();
+  const entry = manifest.years.find(y => y.id === year);
+  if (!entry) {
+    const local = readLocalChannels();
+    local[year] = channels;
+    writeJsonAtomic(LOCAL_CHANNELS_PATH, local);
+    return { storedIn: 'local' };
+  }
+  entry.liveActivityChannels = channels;
+  bumpVersion(manifest);
+  const { errors } = validateManifest(manifest);
+  if (errors.length > 0) throw new Error(`The channel ids were not saved (${errors.join(' ')}). Keep them: ${JSON.stringify(channels)}`);
+  writeJsonAtomic(path.join(DATA_DIR, 'manifest.json'), manifest);
+  return { storedIn: 'manifest', manifest };
+}
+
+function liveActivityStatus(year) {
+  try {
+    return { ...apns.status(), ...seasonChannels(year) };
+  } catch (e) {
+    return { configured: false, missing: [], keyError: e.message, channels: {}, storedIn: null };
+  }
+}
+
+// Pushes for one season go out one at a time, in order, each stamped at least
+// a second after the one before, so a phone never takes an older set of
+// winners over a newer one.
+const pushQueues = new Map();
+const lastPushSecond = new Map();
+function pushLiveActivity(year, latestCategory) {
+  const previous = pushQueues.get(year) || Promise.resolve();
+  const next = previous.catch(() => {}).then(() => sendLiveActivity(year, latestCategory))
+    .catch(e => ({ sent: false, error: e.message, results: {} }));
+  pushQueues.set(year, next);
+  return next;
+}
+
+async function sendLiveActivity(year, latestCategory) {
+  const state = apns.status();
+  if (!state.configured) {
+    return { sent: false, skipped: `APNs is not set up: ${state.keyError || `missing ${state.missing.join(', ')}`}`, results: {} };
+  }
+  const { channels } = seasonChannels(year);
+  const environments = apns.ENVIRONMENTS.filter(environment => channels[environment]);
+  if (environments.length === 0) {
+    return { sent: false, skipped: `Season ${year} has no Live Activity channel yet`, results: {} };
+  }
+  let winners;
+  try {
+    winners = (await databaseRequest('GET', `years/${year}/winners`)) || {};
+  } catch (e) {
+    return { sent: false, error: `The winners could not be read back, so nothing was pushed: ${e.message}`, results: {} };
+  }
+  const now = Math.max(Math.floor(Date.now() / 1000), (lastPushSecond.get(year) || 0) + 1);
+  lastPushSecond.set(year, now);
+  const payload = apns.buildPayload(winners, latestCategory, now);
+  const results = {};
+  await Promise.all(environments.map(async environment => {
+    results[environment] = await apns.sendBroadcast(environment, channels[environment], payload, { nowSeconds: now });
+    const result = results[environment];
+    if (!result.ok) console.warn(`  Live Activity push for ${year} (${environment}) failed: ${result.status || 'no answer'} ${result.reason || ''}`);
+  }));
+  return { sent: environments.every(environment => results[environment].ok), event: payload.aps.event, phase: payload.aps['content-state'].phase, results };
+}
+
+// Create the season's channels, one per environment. Channels that already
+// exist are kept, never replaced: the app may already be listening to them.
+app.post('/api/ceremony/:year/live-activity/channels', async (req, res) => {
+  const year = ceremonyYear(req, res);
+  if (!year) return;
+  try {
+    const season = readManifest().years.find(y => y.id === year);
+    if (season && isArchived(season)) return res.status(403).json({ error: `Season ${year} has ended, so it needs no channel` });
+    const state = apns.status();
+    if (!state.configured) return res.status(400).json({ error: `APNs is not set up: ${state.keyError || `missing ${state.missing.join(', ')}`}` });
+    const { channels } = seasonChannels(year);
+    const created = [];
+    const errors = {};
+    for (const environment of apns.ENVIRONMENTS) {
+      if (channels[environment]) continue;
+      try {
+        channels[environment] = await apns.createChannel(environment);
+        created.push(environment);
+        console.log(`  Created the ${environment} Live Activity channel for ${year}: ${channels[environment]}`);
+      } catch (e) {
+        errors[environment] = e.message;
+      }
+    }
+    const saved = created.length ? saveChannels(year, channels) : { storedIn: seasonChannels(year).storedIn };
+    res.status(Object.keys(errors).length ? 502 : 200).json({
+      success: Object.keys(errors).length === 0,
+      created, errors, channels,
+      storedIn: saved.storedIn,
+      manifest: saved.manifest
+    });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// Ask Apple whether the season's channels exist, without sending anything.
+app.get('/api/ceremony/:year/live-activity/check', async (req, res) => {
+  const year = ceremonyYear(req, res);
+  if (!year) return;
+  try {
+    const { channels } = seasonChannels(year);
+    const results = {};
+    for (const environment of apns.ENVIRONMENTS.filter(environment => channels[environment])) {
+      try {
+        results[environment] = { ok: true, channel: await apns.readChannel(environment, channels[environment]) };
+      } catch (e) {
+        results[environment] = { ok: false, reason: e.message };
+      }
+    }
+    res.json({ results });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// Send the current winners again without changing any, for when a push went
+// missing during the ceremony.
+app.post('/api/ceremony/:year/live-activity/resend', async (req, res) => {
+  const year = ceremonyYear(req, res);
+  if (!year) return;
+  if (refuseIfArchived(year, res)) return;
+  const liveActivity = await pushLiveActivity(year, null);
+  res.json({ success: liveActivity.sent, liveActivity });
 });
 
 // ---- TMDB ----

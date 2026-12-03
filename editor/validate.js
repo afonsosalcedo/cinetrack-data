@@ -238,6 +238,13 @@ function validateManifest(manifest) {
     for (const field of ['nominationsDate', 'shortlistDate']) {
       if (year[field] !== undefined && !isOffsetDate(year[field])) errors.push(`${label}: ${field} must be a date with a time zone offset.`);
     }
+    if (year.liveActivityChannels !== undefined) {
+      const channels = year.liveActivityChannels;
+      if (!channels || typeof channels !== 'object' || Array.isArray(channels) ||
+          Object.entries(channels).some(([environment, id]) => !['development', 'production'].includes(environment) || !isString(id) || !id)) {
+        errors.push(`${label}: liveActivityChannels may only hold development and production channel ids, as text.`);
+      }
+    }
     const order = ['shortlistDate', 'nominationsDate', 'ceremonyDate'].filter(field => isOffsetDate(year[field]));
     for (let i = 1; i < order.length; i++) {
       if (Date.parse(year[order[i - 1]]) >= Date.parse(year[order[i]])) errors.push(`${label}: ${order[i - 1]} must be before ${order[i]}.`);

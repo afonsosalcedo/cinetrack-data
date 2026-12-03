@@ -4,3 +4,8 @@ node_modules/
 # Firebase service account key for the editor. Never commit: this repository is public.
 editor/service-account*.json
 *service-account*.json
+# APNs auth key for Live Activity pushes. Never commit: this repository is public.
+editor/apns-key*.p8
+*.p8
+# Live Activity channel ids for years that are not in the manifest (test and rehearsal years).
+editor/local-channels.json
