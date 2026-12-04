@@ -1,7 +1,7 @@
 {
-  "version": "1.1.14",
-  "lastUpdated": "2026-11-21T03:13:06.274Z",
-  "changelog": "Added the 2027 season",
+  "version": "1.1.15",
+  "lastUpdated": "2026-12-04T00:33:33.022Z",
+  "changelog": "A small behind-the-scenes update to get ready for ceremony night. No changes to your films.",
   "years": [
     {
       "id": "2027",
@@ -82,7 +82,11 @@
           "title": "La Bola Negra",
           "posterPath": "/7HwFQTMghL6HOvzEnXYUvyuZXeh.jpg"
         }
-      ]
+      ],
+      "liveActivityChannels": {
+        "development": "VaiGG+96EfEAAGoPFsFBMQ==",
+        "production": "VdG+Ne96EfEAACqXLmsVvw=="
+      }
     },
     {
       "id": "2026",
