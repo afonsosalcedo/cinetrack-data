@@ -1,13 +1,13 @@
 {
-  "version": "1.1.15",
-  "lastUpdated": "2026-12-04T00:33:33.022Z",
-  "changelog": "A small behind-the-scenes update to get ready for ceremony night. No changes to your films.",
+  "version": "1.1.17",
+  "lastUpdated": "2026-12-15T19:58:58.833Z",
+  "changelog": "The 2027 shortlists are here. Guess which films will be nominated in each shortlist category.",
   "years": [
     {
       "id": "2027",
       "filename": "oscars2027.json",
       "nominationsAnnounced": false,
-      "filmCount": 0,
+      "filmCount": 118,
       "ceremonyDate": "2027-03-14T16:00:00-07:00",
       "nominationsDate": "2027-01-21T05:30:00-08:00",
       "shortlistDate": "2026-12-15T09:00:00-08:00",
