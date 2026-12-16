@@ -1,7 +1,7 @@
 {
-  "version": "1.1.17",
-  "lastUpdated": "2026-12-15T19:58:58.833Z",
-  "changelog": "The 2027 shortlists are here. Guess which films will be nominated in each shortlist category.",
+  "version": "1.1.18",
+  "lastUpdated": "2026-12-16T14:50:04.000Z",
+  "changelog": "Listen to the shortlisted songs: each one now links to Apple Music and Spotify from its film.",
   "years": [
     {
       "id": "2027",

@@ -49,7 +49,9 @@
       {
         "songTitle": "House",
         "songwriters": [],
-        "nominated": false
+        "nominated": false,
+        "appleMusicURL": "https://geo.music.apple.com/us/album/house-featuring-john-cale/1852566184?i=1852566185",
+        "spotifyURL": "https://open.spotify.com/track/15ApEgs3gaAMKOEj2vzH1p"
       }
     ],
     "tmdbId": 1316092
@@ -790,7 +792,9 @@
       {
         "songTitle": "The Saddest Song",
         "songwriters": [],
-        "nominated": false
+        "nominated": false,
+        "appleMusicURL": "https://geo.music.apple.com/us/album/the-saddest-song/6836888290?i=6836888315",
+        "spotifyURL": "https://open.spotify.com/track/7v5fgk5mxz0B08VqEi4Eee"
       }
     ],
     "tmdbId": 1492198
@@ -943,7 +947,9 @@
       {
         "songTitle": "Your God Is Sleeping",
         "songwriters": [],
-        "nominated": false
+        "nominated": false,
+        "appleMusicURL": "https://geo.music.apple.com/us/album/your-god-is-sleeping/6827895530?i=6827895783",
+        "spotifyURL": "https://open.spotify.com/track/39XZZ7sTlVKb4GR6rN2v5l"
       }
     ],
     "tmdbId": 1452168
@@ -1145,7 +1151,9 @@
       {
         "songTitle": "By Any Means",
         "songwriters": [],
-        "nominated": false
+        "nominated": false,
+        "appleMusicURL": "https://geo.music.apple.com/us/album/by-any-means-film-version/6813566956?i=6813566964",
+        "spotifyURL": "https://open.spotify.com/track/29JlmxdWXF6rbDPMbK2m4X"
       }
     ],
     "tmdbId": 1380417
@@ -2376,7 +2384,9 @@
       {
         "songTitle": "My Cross To Bear",
         "songwriters": [],
-        "nominated": false
+        "nominated": false,
+        "appleMusicURL": "https://geo.music.apple.com/us/album/my-cross-to-bear-from-the-documentary-gregg-allman/6775644529?i=6775644532",
+        "spotifyURL": "https://open.spotify.com/track/44RgW8rfWLuZeBenAGDexm"
       }
     ],
     "tmdbId": 1679751
@@ -2676,7 +2686,9 @@
       {
         "songTitle": "La Nieve",
         "songwriters": [],
-        "nominated": false
+        "nominated": false,
+        "appleMusicURL": "https://geo.music.apple.com/us/album/la-nieve-original-song-from-the-film-la-bola-negra/6810331746?i=6810331747",
+        "spotifyURL": "https://open.spotify.com/track/6W4fSGsqNmyPTYo29rJ50z"
       }
     ],
     "tmdbId": 1422041
@@ -2731,7 +2743,9 @@
       {
         "songTitle": "What Lies With You",
         "songwriters": [],
-        "nominated": false
+        "nominated": false,
+        "appleMusicURL": "https://geo.music.apple.com/us/album/what-lies-with-you/1864389779?i=1864389796",
+        "spotifyURL": "https://open.spotify.com/track/6uDRUEy6k5EcWxHWwunPHt"
       }
     ],
     "tmdbId": 1276220
@@ -2884,7 +2898,9 @@
       {
         "songTitle": "One Right Here",
         "songwriters": [],
-        "nominated": false
+        "nominated": false,
+        "appleMusicURL": "https://geo.music.apple.com/us/album/one-right-here/6811936772?i=6811937166",
+        "spotifyURL": "https://open.spotify.com/track/0O0OQsq0bTk0t0ohUbuFNW"
       }
     ],
     "tmdbId": 1096831
@@ -4409,7 +4425,9 @@
       {
         "songTitle": "This City May Have Chewed Me Up (But It Hasn't Spit Me Out)",
         "songwriters": [],
-        "nominated": false
+        "nominated": false,
+        "appleMusicURL": "https://geo.music.apple.com/us/album/this-city-may-have-chewed-me-up-but-it-hasnt-spit-me/6839334481?i=6839334483",
+        "spotifyURL": "https://open.spotify.com/track/6YsucHPc94Ze7jkrbtKCD8"
       }
     ],
     "tmdbId": 1391239
@@ -4464,7 +4482,9 @@
       {
         "songTitle": "Runway",
         "songwriters": [],
-        "nominated": false
+        "nominated": false,
+        "appleMusicURL": "https://geo.music.apple.com/us/album/runway/1892523795?i=1892523797",
+        "spotifyURL": "https://open.spotify.com/track/5jZHUZY0vQsH6A5gqFveJf"
       }
     ],
     "tmdbId": 1314481
@@ -4813,7 +4833,9 @@
       {
         "songTitle": "Draw You Out",
         "songwriters": [],
-        "nominated": false
+        "nominated": false,
+        "appleMusicURL": "https://geo.music.apple.com/us/album/draw-you-out/6814870921?i=6814871229",
+        "spotifyURL": "https://open.spotify.com/track/1T8ZY7TjzPMzPfafT0wojv"
       }
     ],
     "tmdbId": 1300968
@@ -4966,7 +4988,9 @@
       {
         "songTitle": "When I'm Home",
         "songwriters": [],
-        "nominated": false
+        "nominated": false,
+        "appleMusicURL": "https://geo.music.apple.com/us/album/when-im-home/6789293451?i=6789293876",
+        "spotifyURL": "https://open.spotify.com/track/5nigMKgXqeNvaiqEBWwo9s"
       }
     ],
     "tmdbId": 1368337
@@ -5266,7 +5290,9 @@
       {
         "songTitle": "I Knew It, I Knew You",
         "songwriters": [],
-        "nominated": false
+        "nominated": false,
+        "appleMusicURL": "https://geo.music.apple.com/us/album/i-knew-it-i-knew-you/6780674000?i=6780674001",
+        "spotifyURL": "https://open.spotify.com/track/4cHQ0okN97O3vqAqRN9Osu"
       }
     ],
     "tmdbId": 1084244
@@ -5713,7 +5739,9 @@
       {
         "songTitle": "The Better Part Of Bravery",
         "songwriters": [],
-        "nominated": false
+        "nominated": false,
+        "appleMusicURL": "https://geo.music.apple.com/us/album/the-better-part-of-bravery/6817090910?i=6817091364",
+        "spotifyURL": "https://open.spotify.com/track/56357G1n7U9Ukrudl6PkBf"
       }
     ],
     "tmdbId": 791523
@@ -5866,7 +5894,9 @@
       {
         "songTitle": "Now I'm Listening",
         "songwriters": [],
-        "nominated": false
+        "nominated": false,
+        "appleMusicURL": "https://geo.music.apple.com/us/album/now-im-listening/6809459973?i=6809460509",
+        "spotifyURL": "https://open.spotify.com/track/74y1RHNCy3nRyeBHsOSdh6"
       }
     ],
     "tmdbId": 1437396
